@@ -1,7 +1,10 @@
 package com.example.nounitypause;
 
+import android.app.Activity;
 import java.lang.reflect.Method;
+import java.util.Set;
 import de.robv.android.xposed.IXposedHookLoadPackage;
+import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XC_MethodReplacement;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
@@ -15,6 +18,7 @@ public class MainHook implements IXposedHookLoadPackage {
         "com.android.chrome"
     };
 
+    @Override
     public void handleLoadPackage(final LoadPackageParam lpp) {
         boolean match = false;
         for (String pkg : TARGETS) {
@@ -31,9 +35,10 @@ public class MainHook implements IXposedHookLoadPackage {
                     "com.unity3d.player.UnityPlayer", lpp.classLoader);
             for (Method m : up.getDeclaredMethods()) {
                 String n = m.getName();
-                if (n.equals("pause") || n.equals("nativePause")
+                if (n.equals("pause") || n.equals("onPause")
+                        || n.equals("nativePause")
                         || n.equals("applicationOnPause")) {
-                    XposedBridge.hookMethod(m, XC_MethodReplacement.returnNull());
+                    XposedBridge.hookMethod(m, XC_MethodReplacement.DO_NOTHING);
                     XposedBridge.log("NoUnityPause: hooked UnityPlayer." + n);
                     hooked++;
                 }
@@ -44,20 +49,20 @@ public class MainHook implements IXposedHookLoadPackage {
 
         // Layer 2: activity never tells the engine it went invisible
         try {
-            XposedHelpers.findAndHookMethod("android.app.Activity",
-                    lpp.classLoader, "performPause",
-                    XC_MethodReplacement.returnNull());
-            XposedBridge.log("NoUnityPause: hooked Activity.performPause");
-            hooked++;
+            Set<XC_MethodHook.Unhook> paused = XposedBridge.hookAllMethods(
+                    Activity.class, "performPause",
+                    XC_MethodReplacement.DO_NOTHING);
+            hooked += paused.size();
+            XposedBridge.log("NoUnityPause: hooked Activity.performPause (" + paused.size() + ")");
         } catch (Throwable t) {
             XposedBridge.log("NoUnityPause: performPause fail: " + t);
         }
         try {
-            XposedHelpers.findAndHookMethod("android.app.Activity",
-                    lpp.classLoader, "performStop",
-                    XC_MethodReplacement.returnNull());
-            XposedBridge.log("NoUnityPause: hooked Activity.performStop");
-            hooked++;
+            Set<XC_MethodHook.Unhook> stopped = XposedBridge.hookAllMethods(
+                    Activity.class, "performStop",
+                    XC_MethodReplacement.DO_NOTHING);
+            hooked += stopped.size();
+            XposedBridge.log("NoUnityPause: hooked Activity.performStop (" + stopped.size() + ")");
         } catch (Throwable t) {
             XposedBridge.log("NoUnityPause: performStop fail: " + t);
         }
